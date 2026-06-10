@@ -131,14 +131,24 @@ export default function Home() {
 }
 
 function MatchCard({ match }) {
+  const isMatchTiebreak = match.sets1 === 1 && match.sets2 === 1;
+  const isSetTiebreak =
+    !isMatchTiebreak && match.games1 === 6 && match.games2 === 6;
   return (
     <div className="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden shadow-lg">
       <div className="flex items-center justify-between bg-black/40 px-4 py-2">
         <span className="text-xs font-bold text-lime-400 uppercase">
           Court {match.court}
         </span>
-        <span className="text-xs font-semibold text-gray-300 bg-gray-700 rounded-full px-3 py-0.5">
-          Division {match.division}
+        <span className="flex items-center gap-2">
+          {(isMatchTiebreak || isSetTiebreak) && (
+            <span className="text-[10px] font-extrabold text-black bg-lime-400 rounded-full px-2 py-0.5 uppercase">
+              {isMatchTiebreak ? "Match TB" : "Set TB"}
+            </span>
+          )}
+          <span className="text-xs font-semibold text-gray-300 bg-gray-700 rounded-full px-3 py-0.5">
+            Division {match.division}
+          </span>
         </span>
       </div>
 

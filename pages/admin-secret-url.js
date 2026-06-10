@@ -61,12 +61,34 @@ export default function Admin() {
     setSavingId(null);
   };
 
+  // Match tiebreak: 3rd set, first to 10, win by 2
+  const isMatchTiebreak = (match) => match.sets1 === 1 && match.sets2 === 1;
+  // Set tiebreak: games at 6-6, first to 7, win by 2
+  const isSetTiebreak = (match) =>
+    !isMatchTiebreak(match) && match.games1 === 6 && match.games2 === 6;
+  const isTiebreak = (match) => isMatchTiebreak(match) || isSetTiebreak(match);
+
   const cyclePoints = (match, teamNum) => {
     const key = `points${teamNum}`;
     const current = match[key];
-    const idx = POINTS_CYCLE.indexOf(current);
-    const next = POINTS_CYCLE[(idx + 1) % POINTS_CYCLE.length];
+    let next;
+    if (isTiebreak(match)) {
+      // 3rd set = 10-point match tiebreak: numeric points, win by 2
+      const n = parseInt(current, 10);
+      next = String((isNaN(n) ? 0 : n) + 1);
+    } else {
+      const idx = POINTS_CYCLE.indexOf(current);
+      next = POINTS_CYCLE[(idx + 1) % POINTS_CYCLE.length];
+    }
     updateMatch(match.id, { [key]: next });
+  };
+
+  const decrementPoint = (match, teamNum) => {
+    // Tiebreak correction: step a numeric point back down
+    if (!isTiebreak(match)) return;
+    const key = `points${teamNum}`;
+    const n = parseInt(match[key], 10);
+    updateMatch(match.id, { [key]: String(Math.max(0, (isNaN(n) ? 0 : n) - 1)) });
   };
 
   const incrementGame = (match, teamNum) => {
@@ -85,6 +107,23 @@ export default function Admin() {
 
   const resetGames = (match) => {
     updateMatch(match.id, {
+      games1: 0,
+      games2: 0,
+      points1: "0",
+      points2: "0",
+    });
+  };
+
+  const resetMatch = (match) => {
+    if (
+      !window.confirm(
+        `Reset ENTIRE match (${match.team1} vs ${match.team2}) to 0?`
+      )
+    )
+      return;
+    updateMatch(match.id, {
+      sets1: 0,
+      sets2: 0,
       games1: 0,
       games2: 0,
       points1: "0",
@@ -138,8 +177,15 @@ export default function Admin() {
                 <span className="text-xs font-bold text-lime-400 uppercase">
                   {m.start_time} · Court {m.court}
                 </span>
-                <span className="text-xs font-semibold text-gray-300">
-                  Div {m.division}
+                <span className="flex items-center gap-2">
+                  {isTiebreak(m) && (
+                    <span className="text-[10px] font-extrabold text-black bg-lime-400 rounded-full px-2 py-0.5 uppercase">
+                      {isMatchTiebreak(m) ? "Match TB → 10" : "Set TB → 7"}
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold text-gray-300">
+                    Div {m.division}
+                  </span>
                 </span>
               </div>
 
@@ -149,7 +195,9 @@ export default function Admin() {
                 sets={m.sets1}
                 games={m.games1}
                 points={m.points1}
+                tiebreak={isTiebreak(m)}
                 onPts={() => cyclePoints(m, 1)}
+                onPtsMinus={() => decrementPoint(m, 1)}
                 onGm={() => incrementGame(m, 1)}
                 onSet={() => incrementSet(m, 1)}
               />
@@ -162,24 +210,34 @@ export default function Admin() {
                 sets={m.sets2}
                 games={m.games2}
                 points={m.points2}
+                tiebreak={isTiebreak(m)}
                 onPts={() => cyclePoints(m, 2)}
+                onPtsMinus={() => decrementPoint(m, 2)}
                 onGm={() => incrementGame(m, 2)}
                 onSet={() => incrementSet(m, 2)}
               />
 
               {/* Reset actions */}
-              <div className="px-3 pb-3 pt-1 grid grid-cols-2 gap-2">
+              <div className="px-3 pb-3 pt-1 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => resetPoints(m)}
+                    className="py-3 rounded-xl bg-red-600/20 border border-red-500 text-red-400 text-xs font-bold uppercase tracking-wider active:bg-red-600/40"
+                  >
+                    Reset Points
+                  </button>
+                  <button
+                    onClick={() => resetGames(m)}
+                    className="py-3 rounded-xl bg-orange-600/20 border border-orange-500 text-orange-400 text-xs font-bold uppercase tracking-wider active:bg-orange-600/40"
+                  >
+                    Reset Games + Pts
+                  </button>
+                </div>
                 <button
-                  onClick={() => resetPoints(m)}
-                  className="py-3 rounded-xl bg-red-600/20 border border-red-500 text-red-400 text-xs font-bold uppercase tracking-wider active:bg-red-600/40"
+                  onClick={() => resetMatch(m)}
+                  className="w-full py-2.5 rounded-xl bg-gray-900 border border-gray-600 text-gray-400 text-[11px] font-bold uppercase tracking-wider active:bg-gray-700"
                 >
-                  Reset Points
-                </button>
-                <button
-                  onClick={() => resetGames(m)}
-                  className="py-3 rounded-xl bg-orange-600/20 border border-orange-500 text-orange-400 text-xs font-bold uppercase tracking-wider active:bg-orange-600/40"
-                >
-                  Reset Games + Pts
+                  ⟲ Reset Entire Match (Sets + Games + Pts)
                 </button>
               </div>
             </div>
@@ -190,7 +248,17 @@ export default function Admin() {
   );
 }
 
-function TeamControls({ name, sets, games, points, onPts, onGm, onSet }) {
+function TeamControls({
+  name,
+  sets,
+  games,
+  points,
+  tiebreak,
+  onPts,
+  onPtsMinus,
+  onGm,
+  onSet,
+}) {
   return (
     <div className="px-3 py-3">
       <div className="flex items-center justify-between mb-2">
@@ -205,13 +273,21 @@ function TeamControls({ name, sets, games, points, onPts, onGm, onSet }) {
           <span className="text-lime-400">{points}</span>
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid gap-2 ${tiebreak ? "grid-cols-4" : "grid-cols-3"}`}>
         <button
           onClick={onPts}
           className="py-4 rounded-xl bg-lime-500 text-black text-base font-extrabold active:bg-lime-400"
         >
-          Pts +
+          {tiebreak ? "Pt +1" : "Pts +"}
         </button>
+        {tiebreak && (
+          <button
+            onClick={onPtsMinus}
+            className="py-4 rounded-xl bg-gray-700 text-white text-base font-extrabold active:bg-gray-600 border border-gray-600"
+          >
+            Pt −1
+          </button>
+        )}
         <button
           onClick={onGm}
           className="py-4 rounded-xl bg-gray-600 text-white text-base font-extrabold active:bg-gray-500"
