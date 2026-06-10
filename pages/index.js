@@ -131,16 +131,30 @@ export default function Home() {
 }
 
 function MatchCard({ match }) {
-  const isMatchTiebreak = match.sets1 === 1 && match.sets2 === 1;
+  const isFinal = match.status === "completed";
+  const isMatchTiebreak =
+    !isFinal && match.sets1 === 1 && match.sets2 === 1;
   const isSetTiebreak =
-    !isMatchTiebreak && match.games1 === 6 && match.games2 === 6;
+    !isFinal &&
+    !isMatchTiebreak &&
+    match.games1 === 6 &&
+    match.games2 === 6;
   return (
-    <div className="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden shadow-lg">
+    <div
+      className={`bg-gray-800 rounded-2xl border overflow-hidden shadow-lg ${
+        isFinal ? "border-yellow-500/60" : "border-gray-700"
+      }`}
+    >
       <div className="flex items-center justify-between bg-black/40 px-4 py-2">
         <span className="text-xs font-bold text-lime-400 uppercase">
           Court {match.court}
         </span>
         <span className="flex items-center gap-2">
+          {isFinal && (
+            <span className="text-[10px] font-extrabold text-black bg-yellow-400 rounded-full px-2 py-0.5 uppercase">
+              Final
+            </span>
+          )}
           {(isMatchTiebreak || isSetTiebreak) && (
             <span className="text-[10px] font-extrabold text-black bg-lime-400 rounded-full px-2 py-0.5 uppercase">
               {isMatchTiebreak ? "Match TB" : "Set TB"}
@@ -158,6 +172,8 @@ function MatchCard({ match }) {
           sets={match.sets1}
           games={match.games1}
           points={match.points1}
+          isWinner={isFinal && match.winner === "team1"}
+          leaguePoints={isFinal ? match.league_points1 : null}
         />
         <div className="border-t border-gray-700 my-2" />
         <ScoreRow
@@ -165,6 +181,8 @@ function MatchCard({ match }) {
           sets={match.sets2}
           games={match.games2}
           points={match.points2}
+          isWinner={isFinal && match.winner === "team2"}
+          leaguePoints={isFinal ? match.league_points2 : null}
         />
       </div>
 
@@ -177,11 +195,21 @@ function MatchCard({ match }) {
   );
 }
 
-function ScoreRow({ team, sets, games, points }) {
+function ScoreRow({ team, sets, games, points, isWinner, leaguePoints }) {
   return (
     <div className="flex items-center">
-      <span className="flex-1 text-sm font-semibold text-white truncate pr-2">
+      <span
+        className={`flex-1 text-sm font-semibold truncate pr-2 ${
+          isWinner ? "text-yellow-400" : "text-white"
+        }`}
+      >
+        {isWinner && "🏆 "}
         {team}
+        {leaguePoints !== null && leaguePoints !== undefined && (
+          <span className="ml-2 text-[10px] font-extrabold text-black bg-yellow-400 rounded-full px-2 py-0.5 align-middle">
+            +{leaguePoints} PTS
+          </span>
+        )}
       </span>
       <span className="w-10 text-center text-lg font-extrabold text-white">
         {sets}

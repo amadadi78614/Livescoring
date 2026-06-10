@@ -4,6 +4,12 @@
 
 alter table public.matches add column if not exists start_time text not null default '18:00';
 
+-- Match result fields (winner + manually-entered league points)
+alter table public.matches add column if not exists winner text; -- 'team1' | 'team2' | null
+alter table public.matches add column if not exists league_points1 int not null default 0;
+alter table public.matches add column if not exists league_points2 int not null default 0;
+alter table public.matches add column if not exists status text not null default 'live'; -- 'live' | 'completed'
+
 update public.matches set start_time = '18:00';
 
 insert into public.matches (venue, matchup, division, court, team1, team2, start_time) values

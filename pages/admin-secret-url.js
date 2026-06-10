@@ -128,6 +128,34 @@ export default function Admin() {
       games2: 0,
       points1: "0",
       points2: "0",
+      winner: null,
+      league_points1: 0,
+      league_points2: 0,
+      status: "live",
+    });
+  };
+
+  const setWinner = (match, who) => {
+    updateMatch(match.id, { winner: match.winner === who ? null : who });
+  };
+
+  const adjustLeaguePoints = (match, teamNum, delta) => {
+    const key = `league_points${teamNum}`;
+    updateMatch(match.id, { [key]: Math.max(0, (match[key] || 0) + delta) });
+  };
+
+  const setLeaguePoints = (match, teamNum, value) => {
+    const key = `league_points${teamNum}`;
+    updateMatch(match.id, { [key]: value });
+  };
+
+  const toggleFinal = (match) => {
+    if (match.status !== "completed" && !match.winner) {
+      alert("Select the winner first.");
+      return;
+    }
+    updateMatch(match.id, {
+      status: match.status === "completed" ? "live" : "completed",
     });
   };
 
@@ -178,7 +206,12 @@ export default function Admin() {
                   {m.start_time} · Court {m.court}
                 </span>
                 <span className="flex items-center gap-2">
-                  {isTiebreak(m) && (
+                  {m.status === "completed" && (
+                    <span className="text-[10px] font-extrabold text-black bg-yellow-400 rounded-full px-2 py-0.5 uppercase">
+                      Final
+                    </span>
+                  )}
+                  {m.status !== "completed" && isTiebreak(m) && (
                     <span className="text-[10px] font-extrabold text-black bg-lime-400 rounded-full px-2 py-0.5 uppercase">
                       {isMatchTiebreak(m) ? "Match TB → 10" : "Set TB → 7"}
                     </span>
@@ -216,6 +249,61 @@ export default function Admin() {
                 onGm={() => incrementGame(m, 2)}
                 onSet={() => incrementSet(m, 2)}
               />
+
+              {/* Match result: winner + league points */}
+              <div className="border-t border-gray-700 bg-black/20 px-3 py-3 space-y-2">
+                <p className="text-[10px] uppercase tracking-widest text-gray-500">
+                  Match Result
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setWinner(m, "team1")}
+                    className={`py-2.5 rounded-xl text-xs font-bold truncate px-2 ${
+                      m.winner === "team1"
+                        ? "bg-lime-500 text-black"
+                        : "bg-gray-700 text-gray-300 border border-gray-600"
+                    }`}
+                  >
+                    🏆 {m.team1}
+                  </button>
+                  <button
+                    onClick={() => setWinner(m, "team2")}
+                    className={`py-2.5 rounded-xl text-xs font-bold truncate px-2 ${
+                      m.winner === "team2"
+                        ? "bg-lime-500 text-black"
+                        : "bg-gray-700 text-gray-300 border border-gray-600"
+                    }`}
+                  >
+                    🏆 {m.team2}
+                  </button>
+                </div>
+                <LeaguePointsRow
+                  label={m.team1}
+                  value={m.league_points1 || 0}
+                  onMinus={() => adjustLeaguePoints(m, 1, -1)}
+                  onPlus={() => adjustLeaguePoints(m, 1, 1)}
+                  onQuickSet={(v) => setLeaguePoints(m, 1, v)}
+                />
+                <LeaguePointsRow
+                  label={m.team2}
+                  value={m.league_points2 || 0}
+                  onMinus={() => adjustLeaguePoints(m, 2, -1)}
+                  onPlus={() => adjustLeaguePoints(m, 2, 1)}
+                  onQuickSet={(v) => setLeaguePoints(m, 2, v)}
+                />
+                <button
+                  onClick={() => toggleFinal(m)}
+                  className={`w-full py-3 rounded-xl text-sm font-extrabold uppercase tracking-wider ${
+                    m.status === "completed"
+                      ? "bg-gray-700 text-gray-300 border border-gray-600 active:bg-gray-600"
+                      : "bg-yellow-400 text-black active:bg-yellow-300"
+                  }`}
+                >
+                  {m.status === "completed"
+                    ? "Reopen Match"
+                    : "Mark as Final"}
+                </button>
+              </div>
 
               {/* Reset actions */}
               <div className="px-3 pb-3 pt-1 space-y-2">
@@ -301,6 +389,44 @@ function TeamControls({
           Set +1
         </button>
       </div>
+    </div>
+  );
+}
+
+function LeaguePointsRow({ label, value, onMinus, onPlus, onQuickSet }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-xs font-semibold text-gray-300 truncate">
+        {label}
+      </span>
+      {[0, 1, 3, 4].map((v) => (
+        <button
+          key={v}
+          onClick={() => onQuickSet(v)}
+          className={`w-8 h-8 rounded-lg text-xs font-extrabold ${
+            value === v
+              ? "bg-lime-500 text-black"
+              : "bg-gray-700 text-gray-400 border border-gray-600"
+          }`}
+        >
+          {v}
+        </button>
+      ))}
+      <button
+        onClick={onMinus}
+        className="w-8 h-8 rounded-lg bg-gray-700 text-white font-extrabold border border-gray-600 active:bg-gray-600"
+      >
+        −
+      </button>
+      <span className="w-7 text-center text-base font-extrabold text-yellow-400">
+        {value}
+      </span>
+      <button
+        onClick={onPlus}
+        className="w-8 h-8 rounded-lg bg-gray-700 text-white font-extrabold border border-gray-600 active:bg-gray-600"
+      >
+        +
+      </button>
     </div>
   );
 }
